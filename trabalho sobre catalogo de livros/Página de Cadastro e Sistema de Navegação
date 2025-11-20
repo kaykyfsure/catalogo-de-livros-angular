@@ -1,0 +1,357 @@
+import { ChangeDetectionStrategy, Component, signal, OnInit, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms'; 
+
+interface Editora {
+  codEditora: number;
+  nome: string;
+}
+
+interface Livro {
+  codigo: number;
+  codEditora: number;
+  titulo: string;
+  resumo: string;
+  autores: string[];
+}
+
+const editorasData: Editora[] = [
+  { codEditora: 1, nome: 'Pearson' },
+  { codEditora: 2, nome: 'Novatec' },
+  { codEditora: 3, nome: 'Rocco' },
+];
+
+class ControleEditoraService {
+  getEditoras(): Editora[] {
+    return editorasData;
+  }
+
+  getNomeEditora(codEditora: number): string {
+    const editora = editorasData.find(e => e.codEditora === codEditora);
+    return editora ? editora.nome : 'Editora Desconhecida';
+  }
+}
+
+let livrosData: Livro[] = [
+  { 
+    codigo: 1, 
+    codEditora: 1, 
+    titulo: 'Estruturas de Dados com JavaScript', 
+    resumo: 'Um guia completo para entender e implementar algoritmos e estruturas de dados usando JavaScript.', 
+    autores: ['João Silva'] 
+  },
+  { 
+    codigo: 2, 
+    codEditora: 2, 
+    titulo: 'Angular Essencial', 
+    resumo: 'Aprenda o framework Angular do zero ao avançado, cobrindo todos os recursos modernos.', 
+    autores: ['Maria Souza', 'Carlos Pereira'] 
+  },
+  { 
+    codigo: 3, 
+    codEditora: 3, 
+    titulo: 'O Hobbit', 
+    resumo: 'A aventura clássica de Bilbo Bolseiro.', 
+    autores: ['J.R.R. Tolkien'] 
+  },
+];
+
+class ControleLivrosService {
+  obterLivros(): Livro[] {
+    return [...livrosData];
+  }
+
+  incluir(livro: Livro): void {
+    const maxCodigo = livrosData.reduce((max, l) => (l.codigo > max ? l.codigo : max), 0);
+    livro.codigo = maxCodigo + 1;
+    livrosData.push(livro);
+  }
+
+  excluir(codigo: number): void {
+    const index = livrosData.findIndex(l => l.codigo === codigo);
+    if (index > -1) {
+      livrosData.splice(index, 1);
+    }
+  }
+}
+
+@Component({
+  selector: 'app-root',
+  standalone: true,
+  imports: [FormsModule],
+  providers: [ControleEditoraService, ControleLivrosService],
+  template: `
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Menu de Navegação (Simulando Bootstrap e routerLink) -->
+    <nav class="bg-gray-800 text-white shadow-lg">
+      <div class="container mx-auto px-4 md:px-8 max-w-7xl">
+        <div class="flex items-center space-x-4 h-16">
+          <!-- routerLink para /lista -->
+          <a 
+            (click)="navigateByUrl('/lista')" 
+            class="text-white hover:bg-gray-700 px-3 py-2 rounded-md font-medium cursor-pointer transition duration-150" 
+            [class.bg-gray-700]="currentRoute() === '/lista'"
+          >
+            Catálogo
+          </a>
+          <!-- routerLink para /dados -->
+          <a 
+            (click)="navigateByUrl('/dados')" 
+            class="text-white hover:bg-gray-700 px-3 py-2 rounded-md font-medium cursor-pointer transition duration-150" 
+            [class.bg-gray-700]="currentRoute() === '/dados'"
+          >
+            Novo
+          </a>
+        </div>
+      </div>
+    </nav>
+
+    <!-- router-outlet (Simulado via @if) -->
+    <main class="container mx-auto p-4 md:p-8 max-w-7xl">
+      @if (currentRoute() === '/lista') {
+        <!-- Conteúdo do LivroListaComponent -->
+        <h1 class="text-4xl font-extrabold mb-8 text-gray-800 text-center md:text-left">
+          Catálogo de Livros
+        </h1>
+
+        <div class="overflow-x-auto bg-white shadow-xl rounded-lg border border-gray-200">
+          <table class="w-full table min-w-full divide-y divide-gray-200">
+            <thead class="bg-gray-800 text-white">
+              <tr>
+                <th scope="col" class="px-6 py-3 text-xs font-bold uppercase tracking-wider w-1/12"></th> 
+                <th scope="col" class="px-6 py-3 text-xs font-bold uppercase tracking-wider">Título</th>
+                <th scope="col" class="px-6 py-3 text-xs font-bold uppercase tracking-wider w-4/12">Resumo</th>
+                <th scope="col" class="px-6 py-3 text-xs font-bold uppercase tracking-wider w-2/12">Editora</th>
+                <th scope="col" class="px-6 py-3 text-xs font-bold uppercase tracking-wider w-3/12">Autores</th>
+              </tr>
+            </thead>
+            
+            <tbody class="divide-y divide-gray-200 bg-white">
+              @for (livro of livros(); track livro.codigo) {
+                <tr class="hover:bg-gray-50 transition duration-150">
+                  <td class="px-6 py-4 whitespace-nowrap text-sm font-medium w-1/12">
+                    <button
+                      (click)="excluir(livro.codigo)"
+                      [attr.aria-label]="'Excluir livro com código ' + livro.codigo"
+                      class="bg-red-600 hover:bg-red-700 text-white font-bold py-1 px-3 rounded text-sm transition duration-150 shadow-md"
+                    >
+                      Excluir
+                    </button>
+                  </td>
+                  
+                  <td class="px-6 py-4 text-sm font-semibold text-gray-900">{{ livro.titulo }}</td>
+
+                  <td class="px-6 py-4 text-sm text-gray-700 text-justify">
+                    <div class="max-h-20 overflow-hidden line-clamp-3">
+                      {{ livro.resumo }}
+                    </div>
+                  </td>
+
+                  <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800 font-medium w-2/12">
+                    {{ obterNome(livro.codEditora) }}
+                  </td>
+
+                  <td class="px-6 py-4 text-sm text-gray-700 w-3/12">
+                    <ul class="list-disc list-inside space-y-0.5 ml-2">
+                      @for (autor of livro.autores; track $index) {
+                        <li>{{ autor }}</li>
+                      }
+                    </ul>
+                  </td>
+                </tr>
+              }
+              @empty {
+                <tr>
+                  <td colspan="5" class="px-6 py-4 text-center text-gray-500 text-lg">
+                    Nenhum livro cadastrado.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (currentRoute() === '/dados') {
+        <!-- Conteúdo do LivroDadosComponent (Formulário) -->
+        <h1 class="text-4xl font-extrabold mb-8 text-gray-800 text-center md:text-left">
+          Dados do Livro
+        </h1>
+
+        <form #formDados (ngSubmit)="incluir(formDados)" class="space-y-6 p-6 bg-white shadow-xl rounded-lg border border-gray-200" ngNativeValidate>
+          
+          <!-- Título -->
+          <div class="flex flex-col space-y-2">
+            <label for="titulo" class="font-semibold text-gray-700">Título</label>
+            <input 
+              id="titulo" 
+              name="titulo" 
+              type="text" 
+              [(ngModel)]="livro.titulo" 
+              required 
+              class="border border-gray-300 p-2 rounded-md focus:ring-blue-500 focus:border-blue-500 transition duration-150"
+            >
+          </div>
+
+          <!-- Resumo -->
+          <div class="flex flex-col space-y-2">
+            <label for="resumo" class="font-semibold text-gray-700">Resumo</label>
+            <textarea 
+              id="resumo" 
+              name="resumo" 
+              rows="4" 
+              [(ngModel)]="livro.resumo" 
+              required 
+              class="border border-gray-300 p-2 rounded-md focus:ring-blue-500 focus:border-blue-500 transition duration-150"
+            ></textarea>
+          </div>
+
+          <!-- Editora -->
+          <div class="flex flex-col space-y-2">
+            <label for="editora" class="font-semibold text-gray-700">Editora</label>
+            <select 
+              id="editora" 
+              name="codEditora" 
+              [(ngModel)]="livro.codEditora" 
+              required 
+              class="border border-gray-300 p-2 rounded-md focus:ring-blue-500 focus:border-blue-500 transition duration-150"
+            >
+              @for (editora of editoras(); track editora.codEditora) {
+                <option [value]="editora.codEditora">{{ editora.nome }}</option>
+              }
+            </select>
+          </div>
+
+          <!-- Autores -->
+          <div class="flex flex-col space-y-2">
+            <label for="autores" class="font-semibold text-gray-700">Autores (1 por linha)</label>
+            <textarea 
+              id="autores" 
+              name="autoresForm" 
+              rows="4" 
+              [(ngModel)]="autoresForm" 
+              class="border border-gray-300 p-2 rounded-md focus:ring-blue-500 focus:border-blue-500 transition duration-150"
+            ></textarea>
+          </div>
+
+          <!-- Botão de Submissão -->
+          <div>
+            <button 
+              type="submit" 
+              class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-md transition duration-150 shadow-md"
+            >
+              Salvar Dados
+            </button>
+          </div>
+        </form>
+      }
+    </main>
+  `,
+  styles: [`
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
+    :host {
+      font-family: 'Inter', sans-serif;
+      display: block;
+      background-color: #f8f9fa; 
+    }
+    .container {
+      font-size: 0.9rem;
+    }
+    .table th, .table td {
+      padding: 1rem 1.5rem; 
+      text-align: left;
+    }
+    .table thead th {
+      background-color: #343a40; 
+      color: white;
+      border-bottom: 2px solid #dee2e6;
+    }
+    .table tbody tr:nth-child(even) {
+      background-color: #f2f2f2; 
+    }
+    .table tbody tr:hover {
+      background-color: #e2e6ea; 
+    }
+  `],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class App implements OnInit {
+  // --- Simulação de Roteamento ---
+  public currentRoute = signal<string>('/lista');
+
+  // --- Estado do LivroListaComponent ---
+  public livros = signal<Livro[]>([]);
+  public editoras = signal<Editora[]>([]); 
+
+  // --- Estado do LivroDadosComponent ---
+  public livro: Livro = { codigo: 0, codEditora: 0, titulo: '', resumo: '', autores: [] };
+  public autoresForm: string = '';
+
+  // --- Injeção de Dependências ---
+  private servEditora = inject(ControleEditoraService);
+  private servLivros = inject(ControleLivrosService);
+
+  // Simulação do Router.navigateByUrl
+  private navigateByUrl(url: string) {
+    this.currentRoute.set(url);
+    // Reinicia o formulário ao navegar para /dados
+    if (url === '/dados') {
+        this.initLivroDados();
+    }
+  }
+
+  ngOnInit() {
+    this.editoras.set(this.servEditora.getEditoras());
+    this.livros.set(this.servLivros.obterLivros());
+    
+    // Inicializa codEditora com o primeiro valor para evitar 'undefined' no select
+    if (this.editoras().length > 0) {
+        this.livro.codEditora = this.editoras()[0].codEditora;
+    }
+  }
+
+  // --- Métodos do LivroListaComponent ---
+  excluir = (codigo: number) => {
+    this.servLivros.excluir(codigo);
+    this.livros.set(this.servLivros.obterLivros());
+  };
+
+  obterNome = (codEditora: number): string => {
+    return this.servEditora.getNomeEditora(codEditora);
+  };
+
+  // --- Métodos do LivroDadosComponent ---
+  
+  // Reinicializa o modelo do formulário
+  initLivroDados() {
+    this.livro = { 
+        codigo: 0, 
+        codEditora: this.editoras()[0]?.codEditora || 1, 
+        titulo: '', 
+        resumo: '', 
+        autores: [] 
+    };
+    this.autoresForm = '';
+  }
+
+  incluir = (form: HTMLFormElement) => {
+    // A validação nativa do HTML5 (ngNativeValidate) é tratada pelo navegador
+    if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+    }
+
+    // Preenche o atributo autores do livro com o valor de autoresForm, separando por quebras de linha
+    this.livro.autores = this.autoresForm
+                            .split('\n')
+                            .map(a => a.trim())
+                            .filter(a => a.length > 0);
+
+    // Chama o método incluir do serviço
+    this.servLivros.incluir(this.livro);
+    
+    // Atualiza a lista de livros para o Catálogo
+    this.livros.set(this.servLivros.obterLivros());
+
+    // Navega para a rota "/lista"
+    this.navigateByUrl('/lista');
+  };
+}
